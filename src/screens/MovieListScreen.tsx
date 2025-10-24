@@ -1,11 +1,24 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, ActivityIndicator, FlatList, RefreshControl, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+} from 'react-native';
+import { CompositeScreenProps } from '@react-navigation/native';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../../App';
+import { RootTabParamList } from '../navigation/TabNavigatior';
 import { getFilms, Film } from '../api/data';
 import MovieCard from '../components/MovieCard';
-import type { RootStackParamList } from '../../App';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'MovieList'>;
+type Props = CompositeScreenProps<
+  BottomTabScreenProps<RootTabParamList, 'Movies'>,
+  NativeStackScreenProps<RootStackParamList>
+>;
 
 export default function MovieListScreen({ navigation }: Props) {
   const [data, setData] = useState<Film[]>([]);
@@ -20,7 +33,7 @@ export default function MovieListScreen({ navigation }: Props) {
       films.sort((a, b) => Number(b.rt_score) - Number(a.rt_score));
       setData(films);
     } catch (e: any) {
-      setError(e.message || 'Failed to load');
+      setError(e.message || 'Failed to load movies');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -39,7 +52,7 @@ export default function MovieListScreen({ navigation }: Props) {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator />
+        <ActivityIndicator size="large" />
         <Text style={styles.muted}>Loading movies…</Text>
       </View>
     );
@@ -49,40 +62,83 @@ export default function MovieListScreen({ navigation }: Props) {
     return (
       <View style={styles.center}>
         <Text style={styles.error}>Error: {error}</Text>
-        <Text style={styles.muted}>Pull to retry.</Text>
+        <Text style={styles.muted}>Pull down to retry.</Text>
+        <FlatList
+          data={[]}
+          renderItem={() => null}
+          keyExtractor={(item, index) => index.toString()}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+          style={{ width: '100%' }}
+        />
       </View>
     );
   }
 
+  // Tampilan utama: Daftar film menggunakan FlatList
   return (
     <FlatList
-      contentContainerStyle={{ paddingVertical: 8 }}
-      data={data}
-      keyExtractor={(item) => item.id}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      style={styles.listBackground} // Atur warna background list
+      contentContainerStyle={{ paddingVertical: 8 }} // Beri padding vertikal
+      data={data} // Data film dari state
+      keyExtractor={item => item.id} // Gunakan ID film sebagai key unik
+      // Aktifkan fitur pull-to-refresh
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+      // Fungsi untuk merender setiap item dalam daftar
       renderItem={({ item }) => (
         <MovieCard
-          film={item}
+          film={item} // Kirim data film ke komponen MovieCard
+          // Fungsi yang dijalankan saat kartu film ditekan
           onPress={() =>
-            navigation.navigate('MovieDetail', { id: item.id, title: item.title })
+            // Navigasi ke layar 'MovieDetail', kirim ID dan Judul sebagai parameter
+            navigation.navigate('MovieDetail', {
+              id: item.id,
+              title: item.title,
+            })
           }
         />
       )}
-      ListHeaderComponent={
-        <Text style={styles.header}>Top Movies</Text>
-      }
+      // Komponen yang ditampilkan di bagian paling atas daftar
+      ListHeaderComponent={<Text style={styles.header}>Top Movies</Text>}
     />
   );
 }
 
+// Styles untuk komponen MovieListScreen
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 16 },
-  muted: { color: '#6B7280', marginTop: 8 },
-  error: { color: '#ef4444', fontWeight: '600' },
+  center: {
+    // Style untuk tampilan loading dan error
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#f8f9fa', // Background abu-abu terang
+  },
+  muted: {
+    // Teks abu-abu
+    color: '#6c757d',
+    marginTop: 8,
+  },
+  error: {
+    // Teks error merah
+    color: '#dc3545',
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  listBackground: {
+    // Warna background FlatList
+    backgroundColor: '#f8f9fa',
+  },
   header: {
+    // Style untuk teks header "Top Movies"
     fontSize: 22,
     fontWeight: '700',
+    color: '#212529', // Warna teks gelap
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: 12, // Beri jarak vertikal
+    marginBottom: 4,
   },
 });
